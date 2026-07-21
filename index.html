@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A collaborative online hand-percussion circle.">
+  <title>Drum Circle</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Shared rhythm room</p>
+        <h1>Drum Circle</h1>
+        <p id="room-label" class="room-label">Connecting…</p>
+        <p id="player-count" class="room-label">0 players connected</p>
+      </div>
+
+      <div class="transport-controls">
+        <label>
+          Tempo
+          <input id="tempo" type="range" min="70" max="150" value="100">
+          <output id="tempo-value">100 BPM</output>
+        </label>
+
+        <button id="play-button" class="primary-button" type="button" disabled>
+          Start circle
+        </button>
+      </div>
+    </header>
+
+    <section class="circle-stage" aria-label="Players in the drum circle">
+      <div class="centre-pulse" aria-hidden="true">
+        <span id="current-step">1</span>
+      </div>
+      <div id="players" class="players"></div>
+    </section>
+
+    <section class="player-panel">
+      <div class="player-heading">
+        <div>
+          <p class="eyebrow">Your place in the circle</p>
+          <h2 id="player-title">Your drum</h2>
+        </div>
+
+        <div class="status-row">
+          <span id="connection-status" class="status">Connecting</span>
+          <span id="audio-status" class="status">Audio locked</span>
+        </div>
+      </div>
+
+      <div class="identity-controls">
+        <label>
+          Name
+          <input id="player-name" type="text" maxlength="24" value="Player">
+        </label>
+
+        <label>
+          Instrument
+          <select id="instrument"></select>
+        </label>
+
+        <label>
+          Volume
+          <input id="volume" type="range" min="-24" max="3" value="-3">
+        </label>
+
+        <label>
+          Circle position
+          <input id="player-angle" type="range" min="0" max="359" value="0">
+          <output id="player-angle-value">0°</output>
+        </label>
+      </div>
+
+      <div>
+        <p class="field-label">Your eight-step pattern</p>
+        <div id="sequencer" class="sequencer" role="group" aria-label="Eight-step sequencer"></div>
+      </div>
+
+      <p class="hint">
+        Open this page in a second browser or device using the same URL. Each connected
+        visitor appears in the circle and contributes one repeating pattern.
+        Use “Circle position” to choose where you sit.
+      </p>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/tone@15.1.22/build/Tone.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
