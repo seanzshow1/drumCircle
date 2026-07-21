@@ -481,8 +481,8 @@ function renderLocalIdentity() {
   elements.playerName.value = state.name;
   elements.instrument.value = state.instrument;
   elements.volume.value = String(state.volume);
-  elements.angle.value = String(state.angle);
-  elements.angleValue.textContent = `${Math.round(state.angle)}°`;
+  if (elements.angle) elements.angle.value = String(state.angle);
+  if (elements.angleValue) elements.angleValue.textContent = `${Math.round(state.angle)}°`;
   elements.playerTitle.textContent = `${state.name} · ${getInstrument(state.instrument).label}`;
 }
 
@@ -493,6 +493,14 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+// Some layouts drop the optional status labels (connection, room, angle). Writing
+// to a missing element throws, so all optional writes go through this guard.
+function setStatus(el, text, className) {
+  if (!el) return;
+  el.textContent = text;
+  if (className !== undefined) el.className = className;
 }
 
 function bindEvents() {
@@ -516,12 +524,16 @@ function bindEvents() {
     publishMyDrum();
   });
 
-  elements.angle.addEventListener("input", (event) => {
-    state.angle = normaliseAngle(event.target.value);
-    elements.angleValue.textContent = `${Math.round(state.angle)}°`;
-    savePreferences();
-    publishMyDrum();
-  });
+  if (elements.angle) {
+    elements.angle.addEventListener("input", (event) => {
+      state.angle = normaliseAngle(event.target.value);
+      if (elements.angleValue) {
+        elements.angleValue.textContent = `${Math.round(state.angle)}°`;
+      }
+      savePreferences();
+      publishMyDrum();
+    });
+  }
 
   elements.tempo.addEventListener("change", (event) => {
     updateTempo(event.target.value);
@@ -538,8 +550,8 @@ async function start() {
   renderCurrentStep();
   bindEvents();
 
-  elements.connectionStatus.textContent = "Connecting";
-  elements.roomLabel.textContent = "Joining shared room…";
+  setStatus(elements.connectionStatus, "Connecting");
+  setStatus(elements.roomLabel, "Joining shared room…");
 
   playhtml.init({ cursors: { enabled: true } });
   await playhtml.ready;
@@ -572,9 +584,8 @@ async function start() {
   });
   rebuildConnectedPlayers();
 
-  elements.connectionStatus.textContent = "Connected";
-  elements.connectionStatus.className = "status good";
-  elements.roomLabel.textContent = `Room: ${playhtml.roomId || window.location.pathname}`;
+  setStatus(elements.connectionStatus, "Connected", "status good");
+  setStatus(elements.roomLabel, `Room: ${playhtml.roomId || window.location.pathname}`);
   elements.playButton.disabled = false;
 }
 
@@ -600,7 +611,6 @@ window.addEventListener("beforeunload", () => {
 
 start().catch((error) => {
   console.error(error);
-  elements.connectionStatus.textContent = "Connection failed";
-  elements.connectionStatus.className = "status bad";
-  elements.roomLabel.textContent = "Could not join the shared room";
+  setStatus(elements.connectionStatus, "Connection failed", "status bad");
+  setStatus(elements.roomLabel, "Could not join the shared room");
 });
