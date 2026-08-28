@@ -16,6 +16,10 @@
       <div>
         <p class="eyebrow">Shared rhythm room</p>
         <h1>Drum Circle</h1>
+        <div class="room-meta" aria-live="polite">
+          <span id="connection-status" class="status">Connecting</span>
+          <span id="room-label">Joining shared room…</span>
+        </div>
       </div>
 
       <div class="transport-controls">
@@ -24,13 +28,19 @@
           <input id="tempo" type="range" min="70" max="150" value="100">
           <output id="tempo-value">100 BPM</output>
         </label>
-        <button id="play-button" class="primary-button" type="button">Start circle</button>
+        <button id="play-button" class="primary-button" type="button" disabled>Start circle</button>
       </div>
     </header>
 
     <section class="circle-stage" aria-label="Players in the drum circle">
+      <div class="stage-caption">
+        <span id="player-count">0 players connected</span>
+        <span>Tap any drum to hear it</span>
+      </div>
+
       <div class="centre-pulse" aria-hidden="true">
         <span id="current-step">1</span>
+        <small>beat</small>
       </div>
       <div id="players" class="players"></div>
     </section>
@@ -41,7 +51,7 @@
           <p class="eyebrow">Your place in the circle</p>
           <h2 id="player-title">Your drum</h2>
         </div>
-        <span id="audio-status" class="status">Samples not loaded</span>
+        <span id="audio-status" class="status">Tap your drum for audio</span>
       </div>
 
       <div class="identity-controls">
@@ -59,16 +69,37 @@
           Volume
           <input id="volume" type="range" min="-24" max="3" value="-3">
         </label>
+
+        <label>
+          Place in circle
+          <input id="player-angle" type="range" min="0" max="359" value="0">
+          <output id="player-angle-value">0°</output>
+        </label>
       </div>
 
-      <div>
-        <p class="field-label">Eight-step pattern</p>
+      <div class="pattern-toolbar">
+        <div>
+          <p class="field-label">Your loop</p>
+          <p id="pattern-summary" class="pattern-summary">Pattern ready</p>
+        </div>
+        <div class="pattern-actions">
+          <button id="pattern-toggle" class="secondary-button" type="button" aria-expanded="false" aria-controls="pattern-editor">
+            Show pattern
+          </button>
+          <button id="clear-pattern" class="secondary-button danger-button" type="button">
+            Clear pattern
+          </button>
+        </div>
+      </div>
+
+      <div id="pattern-editor" class="pattern-editor" hidden>
+        <p class="hint pattern-hint">Tap steps to edit precisely. Your drum-pad taps are recorded here while the circle is running.</p>
         <div id="sequencer" class="sequencer" role="group" aria-label="Eight-step sequencer"></div>
       </div>
 
       <p class="hint">
-        Add the MP3 files to the <code>samples</code> folder. Audio starts only after pressing
-        “Start circle”.
+        Your drum in the circle is the main instrument. Tap it to play immediately. While the circle is running,
+        your taps are recorded to the nearest step. Tapping another player's drum only auditions their sound.
       </p>
     </section>
   </main>
