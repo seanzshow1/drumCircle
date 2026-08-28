@@ -38,6 +38,7 @@ const state = {
   },
   currentStep: 0,
   audioReady: false,
+  patternVisible: false,
   syncingTransport: false
 };
 
@@ -48,6 +49,10 @@ const elements = {
   angle: document.querySelector("#player-angle"),
   angleValue: document.querySelector("#player-angle-value"),
   sequencer: document.querySelector("#sequencer"),
+  patternEditor: document.querySelector("#pattern-editor"),
+  patternToggle: document.querySelector("#pattern-toggle"),
+  clearPattern: document.querySelector("#clear-pattern"),
+  patternSummary: document.querySelector("#pattern-summary"),
   playButton: document.querySelector("#play-button"),
   tempo: document.querySelector("#tempo"),
   tempoValue: document.querySelector("#tempo-value"),
@@ -124,10 +129,36 @@ function createSequencer() {
       button.setAttribute("aria-pressed", String(state.pattern[index]));
       savePreferences();
       publishMyDrum();
+      renderPatternSummary();
     });
 
     elements.sequencer.append(button);
   });
+
+  renderCurrentStep();
+  renderPatternSummary();
+}
+
+function renderPatternSummary() {
+  const hits = state.pattern.filter(Boolean).length;
+  const noun = hits === 1 ? "hit" : "hits";
+  elements.patternSummary.textContent = hits === 0
+    ? "Empty loop"
+    : `${hits} ${noun} in the eight-step loop`;
+}
+
+function togglePatternEditor() {
+  state.patternVisible = !state.patternVisible;
+  elements.patternEditor.hidden = !state.patternVisible;
+  elements.patternToggle.textContent = state.patternVisible ? "Hide pattern" : "Show pattern";
+  elements.patternToggle.setAttribute("aria-expanded", String(state.patternVisible));
+}
+
+function clearPattern() {
+  state.pattern = Array(8).fill(false);
+  savePreferences();
+  publishMyDrum();
+  createSequencer();
 }
 
 // -----------------------------------------------------------------------------
@@ -289,6 +320,51 @@ function triggerPlayer(player, time) {
   sample.start(time);
 }
 
+function nearestPatternStep() {
+  const transport = Tone.getTransport();
+  const eighthNoteSeconds = (60 / state.room.tempo) / 2;
+  if (!Number.isFinite(eighthNoteSeconds) || eighthNoteSeconds <= 0) {
+    return state.currentStep;
+  }
+
+  const stepPosition = transport.seconds / eighthNoteSeconds;
+  return ((Math.round(stepPosition) % 8) + 8) % 8;
+}
+
+async function handleDrumPadPress(player, card) {
+  try {
+    await unlockAudio();
+
+    // A local gesture is also the safe point to catch up with a circle that
+    // another participant started before this browser's audio was unlocked.
+    if (state.room.playing && Tone.getTransport().state !== "started") {
+      await synchroniseTransport();
+    }
+
+    triggerPlayer(player, Tone.now());
+    card.classList.remove("is-hit");
+    void card.offsetWidth;
+    card.classList.add("is-hit");
+    window.setTimeout(() => card.classList.remove("is-hit"), 160);
+
+    // Everyone's pad can be auditioned. Only the owner can write that player's
+    // shared pattern, and only while the transport gives us a step to quantise to.
+    if (player.isMe && state.room.playing) {
+      const step = nearestPatternStep();
+      if (!state.pattern[step]) {
+        state.pattern[step] = true;
+        savePreferences();
+        publishMyDrum();
+        createSequencer();
+      }
+    }
+  } catch (error) {
+    console.error(error);
+    elements.audioStatus.textContent = "Audio failed";
+    elements.audioStatus.className = "status bad";
+  }
+}
+
 function playStep(time, step) {
   // Every connected drum contributes to the sound on every page.
   for (const player of state.connectedPlayers.values()) {
@@ -371,6 +447,9 @@ async function synchroniseTransport() {
   if (state.syncingTransport) return;
   state.syncingTransport = true;
 
+  const revision = state.room.revision;
+  const startAt = state.room.startAt;
+
   try {
     const transport = Tone.getTransport();
 
@@ -382,10 +461,24 @@ async function synchroniseTransport() {
       return;
     }
 
-    await unlockAudio();
+    // Browsers will not reliably unlock an AudioContext in response to a remote
+    // data event. A drum-pad or Start-circle click performs the unlock instead.
+    if (Tone.getContext().state !== "running") {
+      elements.audioStatus.textContent = "Tap a drum to join audio";
+      elements.audioStatus.className = "status";
+      return;
+    }
 
-    const delaySeconds = Math.max(0, (state.room.startAt - Date.now()) / 1000);
-    const elapsedSeconds = Math.max(0, (Date.now() - state.room.startAt) / 1000);
+    await loadSamples();
+
+    // Do not allow an older async sync operation to restart a transport after a
+    // newer stop/start revision arrived while samples were loading.
+    if (revision !== state.room.revision || startAt !== state.room.startAt || !state.room.playing) {
+      return;
+    }
+
+    const delaySeconds = Math.max(0, (startAt - Date.now()) / 1000);
+    const elapsedSeconds = Math.max(0, (Date.now() - startAt) / 1000);
     const loopSeconds = (60 / state.room.tempo) * 4;
     const offsetSeconds = elapsedSeconds % loopSeconds;
 
@@ -444,34 +537,46 @@ function renderPlayers() {
     const angleDegrees = normaliseAngle(player.angle);
     const angleRadians = (angleDegrees - 90) * Math.PI / 180;
 
-    // Percentage-based elliptical circle. The card remains centred on its point.
     const x = 50 + Math.cos(angleRadians) * 40;
     const y = 50 + Math.sin(angleRadians) * 40;
 
-    const card = document.createElement("article");
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = "player-card";
     card.dataset.playerId = String(player.id);
     card.dataset.angle = String(angleDegrees);
     card.style.left = `${x}%`;
     card.style.top = `${y}%`;
-    card.style.zIndex = player.isMe ? "2" : "1";
+    card.style.zIndex = player.isMe ? "3" : "1";
     card.classList.toggle("is-me", player.isMe);
     card.classList.toggle(
       "is-active",
       Boolean(player.pattern[state.currentStep]) && state.room.playing
     );
 
-    const miniPattern = player.pattern
-      .map((on) => `<i class="${on ? "on" : ""}"></i>`)
-      .join("");
+    card.setAttribute(
+      "aria-label",
+      player.isMe
+        ? `Play ${instrument.label}. While the circle is running, this records a hit into your pattern.`
+        : `Play ${player.name}'s ${instrument.label}`
+    );
 
     card.innerHTML = `
       <span class="icon" aria-hidden="true">${instrument.icon}</span>
       <strong>${escapeHtml(player.name)}${player.isMe ? " · you" : ""}</strong>
-      <span>${instrument.label}</span>
-      <span>${Math.round(angleDegrees)}°</span>
-      <span class="pattern-mini" aria-hidden="true">${miniPattern}</span>
+      <span class="instrument-name">${instrument.label}</span>
+      <span class="tap-label">${player.isMe ? "tap · play + record" : "tap · play"}</span>
     `;
+
+    card.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      handleDrumPadPress(player, card);
+    });
+    card.addEventListener("click", (event) => {
+      // Keyboard activation produces click.detail === 0. Pointer activation has
+      // already fired on pointerdown, so do not play the drum twice.
+      if (event.detail === 0) handleDrumPadPress(player, card);
+    });
 
     elements.players.append(card);
   });
@@ -540,6 +645,8 @@ function bindEvents() {
   });
 
   elements.playButton.addEventListener("click", requestSharedPlayback);
+  elements.patternToggle.addEventListener("click", togglePatternEditor);
+  elements.clearPattern.addEventListener("click", clearPattern);
   window.addEventListener("resize", renderPlayers);
 }
 
