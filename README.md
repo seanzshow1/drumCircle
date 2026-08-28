@@ -12,4 +12,3 @@ Changes:
 - Player cards are positioned using their chosen angle.
 - The current angle appears on each player card.
 
-Keep your existing `styles.css` and `samples/` folder.
