@@ -3,7 +3,7 @@ https://seanzshow1.github.io/drumCircle/
 
 # Drum Circle angle-choice patch
 
-This patch is based on the uploaded `app.js` and `index(3).html`.
+This patch is based on the uploaded `app.js` and `index.html`.
 
 Changes:
 - Each user has a circle angle from 0° to 359°.
